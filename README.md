@@ -1,86 +1,91 @@
-## Getting Started
+# Ideas Management Application
 
-### 1. Backend Setup & Startup (FastAPI)
-Ensure you have Python 3.10+ installed. From the main project root folder, execute the following commands in your terminal:
+## Description
+Toni's Campus Idea Board is a full-stack web application that allows students, campus clubs, and university community members to submit, browse, categorize, and manage ideas for campus improvements (such as clubs, environment, academics, technology, facilities, safety, career, and transit). Ideas are persisted in a SQLite database so submissions remain available across browser sessions and container restarts.
 
+## Technologies
+* **Backend:** Python 3, FastAPI, Uvicorn, Pydantic
+* **Frontend:** React, Vite, HTML/CSS
+* **Database:** SQLite (`sqlite3`)
+* **Testing:** `pytest`, `httpx` (Backend API & Store tests), `node:test` (Frontend validation tests)
+* **Containerization:** Docker, Docker Compose
+
+## How to Run
+
+### Option 1: Run Backend with Docker + React Frontend
+1. **Clone the repository and navigate into the project directory:**
+   ```bash
+   git clone https://github.com/toniakindele/module3-rest-api
+   cd module3-rest-api-main
+   ```
+
+2. **(Optional) Configure environment variables:**
+   Copy `.env.example` to `.env` if running outside Docker (Docker Compose already sets `DATABASE_PATH`, `APP_ENV`, and `FRONTEND_ORIGIN`):
+   ```bash
+   cp .env.example .env
+   ```
+
+3. **Build and start the FastAPI backend container:**
+   ```bash
+   docker compose up --build -d
+   ```
+   * **Docker API Host URL:** `http://localhost:8081` (mapped from container port `8080` to host port `8081` via `8081:8080`)
+   * **Persistent Database Path:** `/app/data/ideas.db` (stored in the `ideas-data` Docker volume)
+
+4. **Start the React frontend in a separate terminal:**
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+   * **Frontend URL:** `http://localhost:5173`
+
+### Option 2: Run Backend Locally Without Docker
 ```bash
-# Create an isolated environment
+# Create and activate a virtual environment
 python3 -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate        # macOS / Linux
+.\.venv\Scripts\Activate.ps1   # Windows PowerShell
 
-# Install third-party requirements
+# Install dependencies and start Uvicorn on port 8080
 python -m pip install -r requirements.txt
-
-# Boot up the Uvicorn ASGI server with hot reloading enabled on port 8080
 python -m uvicorn app.main:app --reload --port 8080
-
 ```
-*Verify the backend is live by opening your browser to:* `http://localhost:8080/api/hello`
+* **Local API Host URL:** `http://localhost:8080`
+* **Local Database Path:** `data/ideas.db`
 
-### 2. Frontend Setup & Startup (React)
-Open a separate terminal window, navigate into the frontend subfolder, install the dependencies, and start the development engine:
+## API Endpoints
 
-```bash
-# Navigate into the correct frontend module folder
-cd frontend
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/hello` | Health check and personalized welcome message |
+| `GET` | `/api/ideas` | Retrieve all saved ideas |
+| `GET` | `/api/ideas/{idea_id}` | Retrieve a single idea by its ID (`404` if not found) |
+| `POST` | `/api/ideas` | Validate and create a new idea (`201 Created`) |
+| `DELETE` | `/api/ideas/{idea_id}` | Delete an existing idea by its ID (`404` if not found) |
 
-# Install front-end node modules
-npm install
+## How to Test
 
-# Run the Vite local development server
-npm run dev
-```
-*Open your browser to the local URL:* `http://localhost:5173`*.*
-
----
-
-## Testing Configurations
-
-### Automated Backend Tests (Pytest)
-With your Python virtual environment activated, run the automated backend unit and API routing tests directly from the root folder:
-
+### Automated Backend Tests (`pytest`)
+From the project root directory:
 ```bash
 python -m pytest -v
 ```
 
-### Automated Frontend Tests (Node Test Runner)
-To run your pure string validation checks on the client side, use the native, zero-dependency Node.js test runner inside the frontend subfolder:
-
+### Automated Frontend Tests (`node:test`)
+From the `frontend` directory:
 ```bash
 cd frontend
 node --test tests/validation.test.mjs
 ```
-## Running with Docker
 
-### Build, Start, and Stop Commands
-From the project root directory (where `compose.yaml` is located), run the following commands:
-
-```bash
-# Build the image and start the container in the background
-docker compose up -d --build
-
-# Check that the container is running
-docker compose ps
-
-# Stop and remove the running container
-docker compose down
-```
-### Host URL, Port Mapping & Database Paths
-* **Local Uvicorn Setup:**
-  * **Host URL:** `http://localhost:8080` (API endpoints at `http://localhost:8080/api/ideas`)
-  * **Database Path:** `data/ideas.db` 
-* **Docker Container Setup:**
-  * **Host URL & Port Mapping:** `http://localhost:8081` (mapped from container port `8080` to host port `8081` via `8081:8080` to avoid conflicts with local processes running on `8080`)
-  * **Database Path:** `/app/data/ideas.db` (backed by a persistent Docker volume)
-
----
-### Running Automated Tests
-With your Python virtual environment active, run the backend test suite from the project root:
-
-```bash
-python -m pytest -v
-```
----
+## Security and Error Handling
+* **Input Validation (Pydantic & Client-Side):** Both `title` (`1–100` characters) and `category` (`1–50` characters) are validated on the frontend and backend, and whitespace-only strings are trimmed and rejected with `400 Bad Request` so malformed or empty records cannot enter the database.
+* **SQL Injection Protection:** All SQLite `SELECT`, `INSERT`, and `DELETE` statements in `app/store.py` use parameterized queries (`?` placeholders) rather than string interpolation, preventing malicious user input from altering SQL commands.
+* **Environment Variables & Secret Hygiene:** Configuration values (`DATABASE_PATH`, `APP_ENV`, `FRONTEND_ORIGIN`) are loaded from environment variables with `.env.example` provided as a template, while `.env`, `*.db`, `.venv/`, and `node_modules/` are excluded via `.gitignore` and `.dockerignore`.
+* **Restricted CORS Policy:** FastAPI's `CORSMiddleware` is restricted to the specific frontend origin (`http://localhost:5173`), allowed HTTP methods (`GET`, `POST`, `DELETE`), and `Content-Type` header.
+* **Safe Error Responses & Logging:** Database operations catch `sqlite3.Error` and log detailed tracebacks privately via Python's `logging` module while returning clean, user-friendly HTTP error messages (`400`, `404`, `500`) to clients without exposing internal stack traces.
+* **Frontend Status & Error Feedback:** The React form uses an accessible `role="status"` region to clearly communicate success (`"Idea saved successfully!"`), invalid input (`"Please check your input."`), and backend connectivity failures (`"Unable to connect to the server."`).
 
 ## Docker Concepts Q&A
 
@@ -119,12 +124,7 @@ Defined in `app/schema.sql`:
 * **Now:** `IdeaStore` in `app/store.py` writes every `INSERT` and `DELETE` directly to a SQLite database file (`data/ideas.db`) on disk—and in Docker, the `volumes:` configuration persists `/app/data` across container restarts and rebuilds.
 
 
-
-
-
 ---
-
-
 
 # Module 3 REST APIs Python FastAPI track
 Choose this track OR Java Spring Boot. The Module 2 React frontend connects in Phase 2.
